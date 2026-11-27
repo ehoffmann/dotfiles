@@ -102,16 +102,16 @@ bindkey -M vicmd 'Y' vi-yank-clipboard
 
 ##### History #####
 HISTFILE="$HOME/.zsh_history"
-HISTSIZE=100000
+HISTSIZE=120000
 SAVEHIST=100000
 
 setopt EXTENDED_HISTORY
-setopt INC_APPEND_HISTORY
+setopt INC_APPEND_HISTORY_TIME
+setopt HIST_FCNTL_LOCK
 unsetopt SHARE_HISTORY
 
 # Hygiene options
 setopt HIST_EXPIRE_DUPS_FIRST
-setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_ALL_DUPS
 setopt HIST_FIND_NO_DUPS
 setopt HIST_IGNORE_SPACE
