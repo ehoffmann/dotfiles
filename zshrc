@@ -118,6 +118,7 @@ setopt HIST_IGNORE_SPACE
 setopt HIST_SAVE_NO_DUPS
 setopt HIST_REDUCE_BLANKS
 setopt HIST_VERIFY
+# Unknown commands stay in session history only via _zsh_history_filter_invalid (~/.zsh/functions.zsh).
 
 ##### COMPLETION #####
 zstyle ':completion:*' menu select
@@ -150,6 +151,10 @@ export FZF_ALT_C_OPTS="
 
 ### Functions
 [[ -f ~/.zsh/functions.zsh ]] && source ~/.zsh/functions.zsh
+if (( $+functions[_zsh_history_filter_invalid] )); then
+  autoload -Uz add-zsh-hook
+  add-zsh-hook zshaddhistory _zsh_history_filter_invalid
+fi
 
 # Ruby
 if [ -d /usr/local/share/chruby ] ; then
