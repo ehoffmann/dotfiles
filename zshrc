@@ -45,7 +45,7 @@ fi
 # Vi mode
 export EDITOR=vim
 export VISUAL=vim
-export KEYTIMEOUT=1 # Delay after <ESC> press in milisec (defaul = 4)
+export KEYTIMEOUT=5 # Delay in 10ms units for key sequences (default = 40, i.e. 400ms)
 bindkey -v
 
 # Auto-suggest
@@ -54,18 +54,6 @@ bindkey -v
 #   bindkey '^y' autosuggest-accept
 #   bindkey -M viins '^y' autosuggest-accept
 # fi
-
-# Syntax highlight
-[[ -f ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && source ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-
-# History substring match with arrow up/down
-if [[ -f ~/.zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
-  source ~/.zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
-  bindkey -M vicmd 'k' history-substring-search-up
-  bindkey -M vicmd 'j' history-substring-search-down
-  bindkey "$key[Up]" history-substring-search-up
-  bindkey "$key[Down]" history-substring-search-down
-fi
 
 # Restore some useful bindings
 bindkey -M viins '^A' beginning-of-line
@@ -187,3 +175,15 @@ npx()  { nvm; npx "$@"; }
 # Projects
 export APP_USER_UID=$(id -u)
 export APP_GROUP_GID=$(id -g)
+
+# Load syntax highlighting last so it wraps all custom ZLE widgets and prompt hooks,
+# followed by history-substring-search which depends on it.
+[[ -f ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && source ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+if [[ -f ~/.zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
+  source ~/.zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+  bindkey -M vicmd 'k' history-substring-search-up
+  bindkey -M vicmd 'j' history-substring-search-down
+  bindkey "$key[Up]" history-substring-search-up
+  bindkey "$key[Down]" history-substring-search-down
+fi

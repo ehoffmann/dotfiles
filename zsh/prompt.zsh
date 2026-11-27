@@ -33,6 +33,7 @@ function git_dirty() {
 precmd() {
   local st=$?
   vcs_info
+  GIT_DIRTY="$(git_dirty)"
   if (( st == 0 )); then
     # PROMPT_ARROW_COLOR='%F{15}' # Bright white
     PROMPT_ARROW_COLOR='%F{white}' # Bright white
@@ -46,4 +47,4 @@ precmd() {
 WDIR='%F{blue}%.%f'
 WDIR='%~'
 PROMPT='${PROMPT_ARROW_COLOR}%#%f ${WDIR} %F{yellow}${VI_MODE_CHAR}%f'
-RPROMPT='${vcs_info_msg_0_}$(git_dirty)'
+RPROMPT='${vcs_info_msg_0_}${GIT_DIRTY}'
