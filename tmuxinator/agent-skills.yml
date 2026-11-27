@@ -1,0 +1,9 @@
+name: askills
+root: ~/code/agent-skills
+
+windows:
+  - main:
+      layout: main-vertical
+      panes:
+        - vim
+        - ls
