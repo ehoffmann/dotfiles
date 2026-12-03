@@ -21,8 +21,8 @@ zle -N zle-keymap-select
 autoload -Uz vcs_info
 
 zstyle ':vcs_info:*' enable git
-zstyle ':vcs_info:git:*' formats '%F{cyan}(%b)%f'
-zstyle ':vcs_info:git:*' actionformats '%F{cyan}(%b|%a)%f'
+zstyle ':vcs_info:git:*' formats '%F{cyan}⎇ %b%f'
+zstyle ':vcs_info:git:*' actionformats '%F{cyan}⎇ %b|%a%f'
 
 function git_dirty() {
   git rev-parse --is-inside-work-tree &>/dev/null &&

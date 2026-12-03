@@ -9,7 +9,8 @@ Alacritty, Git, and development tools. There is no application build step.
 - `vim/`: Vim runtime files, snippets, documentation, and offline tests.
   Read `vim/README.md` before changing the configuration structure.
 - `zshrc`, `profile`, `zsh/`: shell startup, aliases, functions, and prompt.
-- `tmux.conf`, `tmuxinator/`: tmux settings and project session definitions.
+- `tmux.conf`, `tmuxinator/`, `bin/`: tmux settings, project session
+  definitions, and tmux helper scripts linked into `~/.local/bin/`.
 - `alacritty.toml`: terminal settings.
 - `gitconfig`, `gitignore`, `tigrc`: Git and Tig configuration.
 - `pryrc`, `rubocop.yml`, `gdbinit`, `inputrc`: development tool settings.

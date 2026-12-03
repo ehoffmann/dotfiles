@@ -1,0 +1,409 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+with_remote_style=0
+pane_width=0
+pane_active=0
+pane_in_mode=0
+pane_zoomed=0
+pane_sync=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --with-remote-style)
+      with_remote_style=1
+      shift
+      ;;
+    --pane-width)
+      pane_width="${2:-0}"
+      shift $(( $# >= 2 ? 2 : $# ))
+      ;;
+    --pane-active)
+      pane_active="${2:-0}"
+      shift $(( $# >= 2 ? 2 : $# ))
+      ;;
+    --in-mode)
+      pane_in_mode="${2:-0}"
+      shift $(( $# >= 2 ? 2 : $# ))
+      ;;
+    --zoomed)
+      pane_zoomed="${2:-0}"
+      shift $(( $# >= 2 ? 2 : $# ))
+      ;;
+    --sync)
+      pane_sync="${2:-0}"
+      shift $(( $# >= 2 ? 2 : $# ))
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+[[ "$pane_width" =~ ^[0-9]+$ ]] || pane_width=0
+[[ "$pane_active" == "1" ]] || pane_active=0
+[[ "$pane_in_mode" == "1" ]] || pane_in_mode=0
+[[ "$pane_zoomed" == "1" ]] || pane_zoomed=0
+[[ "$pane_sync" == "1" ]] || pane_sync=0
+
+tty_path="${1:-}"
+pane_path="${2:-}"
+max_len="${TMUX_PANE_TITLE_MAX_LEN:-50}"
+style_prefix=""
+is_remote=0
+effective_dir="$pane_path"
+git_root=""
+git_branch=""
+git_dirty=""
+
+sanitize_text() {
+  local text="$1"
+
+  text="${text//$'\r'/ }"
+  text="${text//$'\n'/ }"
+  text="${text//$'\t'/ }"
+  # Prevent tmux from interpreting '#[...]' style tags inside command output.
+  text="${text//\#\[/# [}"
+
+  printf '%s' "$text"
+}
+
+load_git_info() {
+  local dir="$1"
+  local status_out=""
+
+  git_root=""
+  git_branch=""
+  git_dirty=""
+
+  [[ -n "$dir" && -d "$dir" ]] || return 0
+
+  git_root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)"
+  [[ -n "$git_root" ]] || return 0
+
+  git_branch="$(git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null \
+    || git -C "$dir" rev-parse --short HEAD 2>/dev/null || true)"
+  if [[ "$git_branch" =~ ^wrike-[0-9]+[-_/]?(.+)$ ]]; then
+    git_branch="${BASH_REMATCH[1]}"
+  fi
+
+  status_out="$(git -C "$dir" --no-optional-locks status --porcelain --ignore-submodules=dirty 2>/dev/null || true)"
+  if [[ -n "$status_out" ]]; then
+    git_dirty=" *"
+  fi
+}
+
+dir_label() {
+  local raw="$1"
+  local root="${2%/}"
+  local home="${HOME:-}"
+  home="${home%/}"
+
+  [[ -n "$raw" ]] || return 0
+  if [[ "$raw" == "/" ]]; then
+    printf '/\n'
+    return 0
+  fi
+
+  local dir="${raw%/}"
+  if [[ -n "$home" && "$dir" == "$home" ]]; then
+    printf '~\n'
+    return 0
+  fi
+
+  if [[ -n "$root" ]]; then
+    local repo_name="${root##*/}"
+    local parent_dir="${root%/*}"
+    if [[ -n "$parent_dir" && "$parent_dir" != "$root" && -e "$parent_dir/.git" ]]; then
+      repo_name="${parent_dir##*/}/${repo_name}"
+    fi
+
+    if [[ "$dir" == "$root" ]]; then
+      printf '%s\n' "$repo_name"
+    elif [[ "$dir" == "$root"/* ]]; then
+      printf '%s/%s\n' "$repo_name" "${dir#"$root"/}"
+    else
+      printf '%s\n' "$repo_name"
+    fi
+    return 0
+  fi
+
+  printf '%s\n' "${dir##*/}"
+}
+
+emit_title() {
+  local left="$1"
+  local label=""
+  local -a right_parts=()
+  local right=""
+  local surrounding=0
+  local target_width=0
+  local available_left=0
+  local available_right=0
+  local pad=0
+  local padding=""
+
+  if (( is_remote == 0 )) && [[ -n "$effective_dir" ]]; then
+    load_git_info "$effective_dir"
+    label="$(dir_label "$effective_dir" "$git_root")"
+    if [[ -n "$label" ]]; then
+      left="$left · $label"
+    fi
+  fi
+
+  left="$(sanitize_text "$left")"
+  if (( max_len > 3 && ${#left} > max_len )); then
+    left="${left:0:max_len - 1}…"
+  fi
+
+  if (( pane_in_mode == 1 )); then
+    right_parts+=("[COPY]")
+  fi
+  if (( pane_zoomed == 1 )); then
+    right_parts+=("[Z]")
+  fi
+  if (( pane_sync == 1 )); then
+    right_parts+=("[SYNC]")
+  fi
+  if [[ -n "$git_branch" ]]; then
+    right_parts+=("⎇ $(sanitize_text "$git_branch")${git_dirty}")
+  fi
+
+  if (( ${#right_parts[@]} > 0 )); then
+    right="${right_parts[0]}"
+    local i
+    for ((i = 1; i < ${#right_parts[@]}; i++)); do
+      right="$right ${right_parts[i]}"
+    done
+  fi
+
+  if (( pane_width > 0 )); then
+    surrounding=$(( pane_active == 1 ? 2 : 0 ))
+    target_width=$(( pane_width - 4 - surrounding ))
+
+    if [[ -n "$right" ]] && (( target_width > 4 )); then
+      available_right=$(( target_width - 6 ))
+      if (( available_right > 3 && ${#right} > available_right )); then
+        right="${right:0:available_right - 1}…"
+      fi
+
+      available_left=$(( target_width - ${#right} - 2 ))
+      if (( available_left >= 4 )); then
+        if (( ${#left} > available_left )); then
+          left="${left:0:available_left - 1}…"
+        fi
+        pad=$(( target_width - ${#left} - ${#right} ))
+        if (( pad > 0 )); then
+          printf -v padding '%*s' "$pad" ''
+        else
+          padding="  "
+        fi
+        if [[ -n "$style_prefix" ]]; then
+          printf '%s%s#[default]%s%s\n' "$style_prefix" "$left" "$padding" "$right"
+        else
+          printf '%s%s%s\n' "$left" "$padding" "$right"
+        fi
+        return
+      fi
+    fi
+
+    if (( target_width > 3 && ${#left} > target_width )); then
+      left="${left:0:target_width - 1}…"
+    fi
+    printf '%s%s\n' "$style_prefix" "$left"
+    return
+  fi
+
+  if [[ -n "$right" ]]; then
+    left="$left · $right"
+    if (( max_len > 3 && ${#left} > max_len )); then
+      left="${left:0:max_len - 1}…"
+    fi
+  fi
+
+  printf '%s%s\n' "$style_prefix" "$left"
+}
+
+if [[ -z "$tty_path" ]]; then
+  emit_title "shell"
+  exit 0
+fi
+
+fg_pid=""
+fg_cmd=""
+bg_pid=""
+bg_cmd=""
+
+while read -r stat pid cmd || [[ -n "${stat:-}" ]]; do
+  [[ -n "${cmd:-}" && "${pid:-}" =~ ^[0-9]+$ ]] || continue
+
+  case "$stat" in
+    [TXZ]*)
+      continue
+      ;;
+  esac
+
+  if [[ "$stat" == *+* ]]; then
+    fg_pid="$pid"
+    fg_cmd="$cmd"
+  else
+    bg_pid="$pid"
+    bg_cmd="$cmd"
+  fi
+done < <(ps -t "$tty_path" -o stat= -o pid= -o args= 2>/dev/null)
+
+pid="${fg_pid:-$bg_pid}"
+cmd="${fg_cmd:-$bg_cmd}"
+
+if [[ -n "$pid" ]]; then
+  argv=()
+  if [[ -r "/proc/$pid/cmdline" ]] && \
+      mapfile -t -d '' argv 2>/dev/null <"/proc/$pid/cmdline" && \
+      (( ${#argv[@]} > 0 )); then
+    command_name="${argv[0]:-}"
+  else
+    command_name="${cmd%% *}"
+  fi
+
+  base_command="${command_name##*/}"
+  base_command="${base_command#-}"
+
+  case "$base_command" in
+    ssh|mosh|mosh-client|sftp|scp)
+      is_remote=1
+      if (( with_remote_style == 1 )); then
+        style_prefix='#[fg=white,bg=red,bold]'
+      fi
+      ;;
+  esac
+
+  if (( ${#argv[@]} > 0 )); then
+    # Normalize bare login/interactive shells (e.g. '-zsh' -> 'zsh').
+    case "$base_command" in
+      sh|bash|zsh|fish)
+        if (( ${#argv[@]} == 1 )); then
+          emit_title "$base_command"
+          exit 0
+        fi
+        ;;
+    esac
+
+    # Follow Vim's real working directory for both the label and Git status.
+    case "$base_command" in
+      vi|vim|vim.*|vimx|vimdiff|view|nvim|nvimdiff|nview|lvim)
+        working_directory="$(readlink -- "/proc/$pid/cwd" 2>/dev/null || true)"
+
+        if [[ -n "$working_directory" ]]; then
+          effective_dir="$working_directory"
+          emit_title "$base_command"
+          exit 0
+        fi
+        ;;
+    esac
+
+    # Shorten Docker Compose commands (including the docker-compose CLI plugin).
+    if [[ "$base_command" == docker-compose ]] || \
+        [[ "$base_command" == docker && "${argv[1]:-}" == compose ]]; then
+      compose_idx=1
+      if [[ "${argv[compose_idx]:-}" == compose ]]; then
+        ((++compose_idx))
+      fi
+
+      compose_subcmd=""
+      while (( compose_idx < ${#argv[@]} )); do
+        arg="${argv[compose_idx]}"
+        case "$arg" in
+          -f|--file|-p|--project-name|--profile|--project-directory|--env-file|--ansi|--progress|--parallel)
+            ((compose_idx += 2))
+            ;;
+          -*)
+            ((++compose_idx))
+            ;;
+          *)
+            compose_subcmd="$arg"
+            ((++compose_idx))
+            break
+            ;;
+        esac
+      done
+
+      compose_service=""
+      case "$compose_subcmd" in
+        run|exec)
+          while (( compose_idx < ${#argv[@]} )); do
+            arg="${argv[compose_idx]}"
+            case "$arg" in
+              --)
+                ((++compose_idx))
+                compose_service="${argv[compose_idx]:-}"
+                break
+                ;;
+              -e|--env|--env-from-file|-l|--label|--name|-p|--publish|-u|--user|-v|--volume|-w|--workdir|--entrypoint|--cap-add|--cap-drop|--mount|--index)
+                ((compose_idx += 2))
+                ;;
+              -*)
+                ((++compose_idx))
+                ;;
+              *)
+                compose_service="$arg"
+                break
+                ;;
+            esac
+          done
+          ;;
+      esac
+
+      if [[ -n "$compose_service" ]]; then
+        emit_title "compose: $compose_service"
+      elif [[ -n "$compose_subcmd" ]]; then
+        emit_title "compose: $compose_subcmd"
+      else
+        emit_title "compose"
+      fi
+      exit 0
+    fi
+
+    # The container uses a different tty; find the command forwarded by bin/agent.
+    if [[ "$base_command" == podman ]]; then
+      for ((i = 1; i + 3 < ${#argv[@]}; i++)); do
+        if [[ "${argv[i]##*/}" == bash && \
+              "${argv[i + 1]}" == -lc && \
+              "${argv[i + 3]}" == agent ]]; then
+          forwarded_command="${argv[i + 4]:-}"
+          forwarded_base="${forwarded_command##*/}"
+
+          case "$forwarded_base" in
+            claude|codex|agy)
+              emit_title "$forwarded_base"
+              ;;
+            "")
+              emit_title "agent"
+              ;;
+            *)
+              emit_title "agent:$forwarded_base"
+              ;;
+          esac
+          exit 0
+        fi
+      done
+    fi
+
+    case "$base_command" in
+      claude|codex|agy)
+        emit_title "$base_command"
+        exit 0
+        ;;
+    esac
+  fi
+fi
+
+if [[ -n "$cmd" ]]; then
+  emit_title "$cmd"
+else
+  emit_title "shell"
+fi

@@ -1,0 +1,6 @@
+#!/bin/sh
+
+branch=$(git -C "$1" symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
+
+printf '%s\n' "$branch" |
+  sed -E 's/^wrike-[0-9]+[-_/]?//'

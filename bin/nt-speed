@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+
+set -eu
+
+SYS_NET="/sys/class/net"
+STATE_DIR="${TMPDIR:-/tmp}/tmux-net-speed"
+
+mkdir -p "$STATE_DIR"
+
+iface_is_active() {
+  iface_path="$1"
+
+  [ -r "$iface_path/operstate" ] || return 1
+
+  operstate=$(cat "$iface_path/operstate")
+  case "$operstate" in
+    up)
+      return 0
+      ;;
+    unknown)
+      # VPN/tunnel interfaces commonly live under virtual/net and report
+      # "unknown" even when traffic is flowing.
+      [ -L "$iface_path/device" ] || return 0
+      return 1
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+format_bps() {
+  awk -v bps="$1" 'BEGIN {
+    split("b/s Kb/s Mb/s Gb/s Tb/s", units)
+    i = 1
+    while (bps >= 1000 && i < 5) {
+      bps /= 1000
+      i++
+    }
+    printf "%.0f%s", bps, units[i]
+  }'
+}
+
+has_output=0
+
+for iface_path in "$SYS_NET"/*; do
+  iface=${iface_path##*/}
+
+  [ "$iface" = "lo" ] && continue
+
+  case "$iface" in
+    docker*|br-*|veth*)
+      # [ -d "/sys/class/net/$iface/bridge" ] && continue
+      continue
+      ;;
+  esac
+
+  iface_is_active "$iface_path" || continue
+
+  rx_now=$(cat "$iface_path/statistics/rx_bytes")
+  tx_now=$(cat "$iface_path/statistics/tx_bytes")
+
+  state_file="$STATE_DIR/$iface"
+
+  if [ -f "$state_file" ]; then
+    # shellcheck disable=SC2162
+    read rx_prev tx_prev ts_prev < "$state_file"
+    ts_now=$(date +%s)
+    elapsed=$((ts_now - ts_prev))
+
+    if [ "$elapsed" -le 0 ]; then
+      elapsed=1
+    fi
+
+    rx_bps=$(( (rx_now - rx_prev) * 8 / elapsed ))
+    tx_bps=$(( (tx_now - tx_prev) * 8 / elapsed ))
+
+    if [ "$rx_bps" -lt 0 ]; then
+      rx_bps=0
+    fi
+
+    if [ "$tx_bps" -lt 0 ]; then
+      tx_bps=0
+    fi
+
+    down=$(format_bps "$rx_bps")
+    up=$(format_bps "$tx_bps")
+
+    if [ "$has_output" -eq 1 ]; then
+      printf " ᜶ "
+    fi
+
+    printf "%s ↓%s ↑%s" "$iface" "$down" "$up"
+    has_output=1
+  fi
+
+  printf "%s %s %s\n" "$rx_now" "$tx_now" "$(date +%s)" > "$state_file"
+done
+
+if [ "$has_output" -eq 0 ]; then
+  printf "net n/a"
+fi
+
+printf "\n"
