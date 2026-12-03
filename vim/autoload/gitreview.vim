@@ -279,8 +279,8 @@ function! s:mark(store, review, paths, hashes, on) abort
     for l:path in l:paths
       if a:on
         let l:marks[l:path] = get(a:hashes, l:path, '')
-      else
-        silent! call remove(l:marks, l:path)
+      elseif has_key(l:marks, l:path)
+        call remove(l:marks, l:path)
       endif
     endfor
     let a:store[l:base] = l:marks
@@ -501,7 +501,10 @@ function! gitreview#toggle_read(first, last) abort
   call s:mark(l:store, l:review, l:paths, l:hashes, l:on)
   " A commit with a file to read again is no longer read as a whole.
   if !l:on && has_key(l:review, 'step')
-    silent! call remove(get(l:store, 'commits', {}), l:review.step)
+    let l:commits = get(l:store, 'commits', {})
+    if has_key(l:commits, l:review.step)
+      call remove(l:commits, l:review.step)
+    endif
   endif
   call s:write_store(l:review, l:store)
 
@@ -936,8 +939,8 @@ function! s:toggle_steps(id, first, last) abort
       let l:key = get(l:list.ids, l:step.sha, l:step.sha)
       if l:on
         let l:commits[l:key] = 1
-      else
-        silent! call remove(l:commits, l:key)
+      elseif has_key(l:commits, l:key)
+        call remove(l:commits, l:key)
       endif
     endif
     call s:mark(l:store, {'root': l:list.root, 'base': l:step.parent, 'head': l:step.sha,

@@ -10,7 +10,7 @@ call assert_equal(['bg', 'Normal'], g:fzf_colors['input-bg'])
 call assert_equal(1024, &synmaxcol)
 call assert_equal(7, &scrolloff)
 call assert_equal(1, g:config_test_project_loads)
-call assert_equal(31, len(g:config_test_plugins))
+call assert_equal(32, len(g:config_test_plugins))
 for s:command in ['Files', 'Rg', 'Review', 'ReviewLast', 'ReviewEnd',
       \ 'GitReview', 'MR', 'Tabs', 'Glow', 'Today', 'OpenSpec',
       \ 'ReviewContext', 'ReviewContextList', 'ReviewContextMarks', 'ReviewSummary',
@@ -646,8 +646,8 @@ call g:config_test_fzf['sink*'](['', 'ctrl-o', g:config_test_fzf.source[2]])
 call assert_equal(s:blob . 'app/services/inventory_sync.rb', bufname('%'))
 call assert_equal(4, len(getqflist()), 'Opening must keep the full list')
 delcommand Gvdiffsplit
-only
 cclose
+only
 
 " <CR> in a work tree review opens the file with GitGutter against the
 " review's base, on the first hunk, previewed; other lists open entries only.
@@ -697,8 +697,8 @@ call assert_equal([], g:config_test_gitgutter)
 let [g:gitgutter_diff_base, g:config_test_gitgutter] = ['', []]
 ReviewFiles base
 call assert_equal([['all', s:review_head, 1]], g:config_test_gitgutter)
-only
 cclose
+only
 
 " :ReviewCommits lists the commits of the branch, then its uncommitted
 " changes; <CR> lists the files of one, and - returns to the commits.
@@ -925,8 +925,8 @@ if has('patch-8.2.0959')
 endif
 delcommand Git
 delcommand GitGutterAll
-only
 cclose
+only
 execute 'cd ' . fnameescape(s:cwd)
 
 call writefile(['{"annotations": '], s:review_json)
