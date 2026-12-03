@@ -41,6 +41,7 @@ alias gloo='git --no-pager log --oneline --decorate --color | head '
 alias gla="git log --graph --abbrev-commit --decorate --date=relative --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(bold yellow)%d%C(reset)' --all"
 alias glb="git log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold cyan)%aD%C(reset) %C(bold green)(%ar)%C(reset)%C(bold yellow)%d%C(reset)%n''          %C(white)%s%C(reset) %C(dim white)- %an%C(reset)' --all"
 alias gcb=git-clean-branch
+alias gbs=git-switch
 
 # -----------------------------------------------------------------------------
 # IP
@@ -81,7 +82,6 @@ alias stree="mux tree"
 alias retake="sudo chown -R manu:manu ."
 alias mto='curl -4 http://wttr.in/Marseille'
 alias -g rgi='| rg -i'
-alias -g gpi='| rg -i'
 # remove vim swap file, with confirmation
 alias rmswp="find . -name '*.swp' -exec rm -i '{}' \;"
 

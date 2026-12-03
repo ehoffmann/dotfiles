@@ -184,21 +184,10 @@ git-switch() {
   branch=$(git branch --format='%(refname:short)' |
     sort -u |
     fzf --prompt='Git branch> ') || return
+  [[ -n "$branch" ]] || return
 
-  git switch "$branch" 2>/dev/null
+  git switch "$branch"
 }
-
-# list-branch() {
-#   local email="$(git config user.email)"
-#
-#   git log main --first-parent --merges --format='%H' |
-#   while read -r merge; do
-#       if git rev-list --author="$email" "$merge^1..$merge^2" |
-#          grep -q .; then
-#           git show -s --format='%h %ad %s' --date=short "$merge"
-#       fi
-#   done
-# }
 
 list-contrib-branch() {
   local branch
@@ -222,70 +211,6 @@ list-contrib-branch() {
           git show -s --format='%h %ad %s' --date=short "$merge"
       fi
   done
-}
-
-gbs() {
-  branch=$(git branch --format='%(refname:short)' | fzf) || return
-  [ -n "$branch" ] || return
-  git checkout "$branch"
-}
-
-# -----------------------------------------------------------------------------
-# history
-# -----------------------------------------------------------------------------
-
-# Keep unknown commands in session history (for quick Up-arrow fixes),
-# but do not write them to $HISTFILE (return 2).
-_zsh_history_filter_invalid() {
-  emulate -L zsh
-  setopt extended_glob
-
-  local -a words
-  words=(${(Z+Cn+)1})
-  (( ${#words} == 0 )) && return 0
-
-  local i=1 raw word
-  while (( i <= ${#words} )); do
-    raw=$words[i]
-
-    # Skip leading environment variable assignments (e.g. FOO=bar cmd).
-    if [[ $raw == [A-Za-z_][A-Za-z0-9_]#(|+)=* ]]; then
-      # Array assignment like VAR=(a b) is a standalone assignment.
-      [[ $raw == *='('* || ( $raw == *= && ${words[i+1]} == '(' ) ]] && return 0
-      (( i++ ))
-      continue
-    fi
-
-    # Skip precommand modifiers to validate the actual command behind them.
-    case $raw in
-      sudo|env|noglob|nocorrect|command|builtin|exec|time|-)
-        # Do not attempt to parse modifier flags (e.g. sudo -u user, command -v).
-        [[ -z ${words[i+1]} || ${words[i+1]} == -* ]] && return 0
-        (( i++ ))
-        continue
-        ;;
-    esac
-    break
-  done
-
-  # Standalone variable assignment (e.g. FOO=bar).
-  (( i > ${#words} )) && return 0
-
-  # Function definition (e.g. foo() { ... }).
-  [[ ${words[i+1]} == '(' ]] && return 0
-
-  # Subshell, arithmetic evaluation, redirection, =cmd, separator, or dynamic command.
-  case $raw in
-    '('|'(('|'<'*|'>'*|'='*|';'|'&&'|'||'|'|'|'|&'|'&'|*'$'*|*'`'*)
-      return 0
-      ;;
-  esac
-
-  word=${(Q)raw}
-  [[ $word == '~/'* ]] && word="$HOME/${word:2}"
-
-  whence -- "$word" >/dev/null 2>&1 || return 2
-  return 0
 }
 
 # -----------------------------------------------------------------------------
