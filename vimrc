@@ -235,12 +235,6 @@ let g:gutentags_generate_on_missing = 1
 let g:gutentags_generate_on_write = 1
 let g:gutentags_background_update = 1
 
-" Optional status-line indicator while ctags is running.
-let s:status = "%{gutentags#statusline('[',']')}"
-if stridx(&statusline, s:status) < 0
-  let &statusline .= s:status
-endif
-
 " Jump immediately when unique; show the selection list when ambiguous.
 " nnoremap <C-]> g<C-]>
 
@@ -401,6 +395,10 @@ let $BAT_THEME = 'gruvbox-light'
 
 " Highlight tabs and trailing spaces
 set list listchars=tab:→\ ,nbsp:␣,trail:•,precedes:«,extends:»
+
+" Always show a clean status line with buffer path, flags, filetype, and position.
+set laststatus=2
+let &statusline = ' %f%( %m%)%( %r%)%=%{gutentags#statusline("[","]")}%( %y%)  %l:%c  %p%% '
 
 " Keep gutter styling and transparent background so tmux can tint inactive panes.
 function! s:apply_appearance() abort
