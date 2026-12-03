@@ -70,9 +70,6 @@ if !has('nvim')
   endif
 endif
 
-" Save folds and cursor without restoring unrelated options or cwd.
-set viewoptions=folds,cursor
-
 " Git gutter and diff defaults.
 set updatetime=250
 set diffopt+=iwhite
@@ -97,9 +94,6 @@ Plug 'MarcWeber/vim-addon-mw-utils'
 Plug 'garbas/vim-snipmate'
 Plug 'honza/vim-snippets'
 
-" Vifm
-Plug 'vifm/vifm.vim', { 'on': ['Vifm', 'EditVifm', 'SplitVifm', 'VsplitVifm', 'DiffVifm', 'TabVifm'] }
-
 " Fern
 Plug 'lambdalisue/vim-fern', { 'on': 'Fern' }
 Plug 'lambdalisue/vim-fern-git-status', { 'on': 'Fern' }
@@ -110,9 +104,6 @@ Plug 'godlygeek/tabular', { 'on': 'Tabularize' }
 " Fuzzy file finder
 Plug 'junegunn/fzf'
 Plug 'junegunn/fzf.vim'
-
-" Comment
-Plug 'tomtom/tcomment_vim'
 
 " Some utility functions for VIM
 Plug 'tomtom/tlib_vim'
@@ -351,6 +342,7 @@ endif
 
 filetype plugin indent on
 runtime macros/matchit.vim
+silent! packadd comment
 syntax on
 
 " Appearance {{{1
@@ -466,8 +458,6 @@ function! s:fern_mappings() abort
   " Open file in editor, then return focus to Fern
   nmap <silent> <buffer> o <Plug>(fern-action-open:edit)<C-w>p
 endfunction
-
-nnoremap <silent> <leader>v :Vifm %:p:h<CR>
 
 " ============================================================================
 "  fzf.vim configuration
@@ -628,44 +618,14 @@ augroup vimrc-incsearch-highlight
   autocmd CmdlineLeave [\/\?] :set nohlsearch
 augroup END
 
-" Remember each file's folds and cursor position. The modeline and filetype
-" settings keep choosing how folds are computed, and an older view saved with
-" 'curdir' must not change the working directory.
-function! s:load_view() abort
-  let l:method = &l:foldmethod
-  let l:expr = &l:foldexpr
-  let l:marker = &l:foldmarker
-  let l:had_local = haslocaldir()
-  let l:global_dir = getcwd(-1)
-  let l:local_dir = getcwd()
-  silent! loadview 1
-  if l:had_local
-    if getcwd(-1) !=# l:global_dir
-      execute 'silent cd ' . fnameescape(l:global_dir)
-    endif
-    if getcwd() !=# l:local_dir
-      execute 'silent lcd ' . fnameescape(l:local_dir)
-    endif
-  elseif haslocaldir() || getcwd() !=# l:local_dir
-    execute 'silent cd ' . fnameescape(l:global_dir)
-  endif
-  if [&l:foldmethod, &l:foldexpr, &l:foldmarker] !=# [l:method, l:expr, l:marker]
-    let &l:foldexpr = l:expr
-    let &l:foldmarker = l:marker
-    let &l:foldmethod = l:method
-  endif
-endfunction
-
-function! s:should_remember_view() abort
-  return &buftype ==# '' && !empty(expand('%:p'))
-        \ && &filetype !=# 'gitcommit' && &filetype !=# 'gitrebase'
-        \ && expand('%:t') !~# '^\%(COMMIT_EDITMSG\|MERGE_MSG\|TAG_EDITMSG\|git-rebase-todo\)$'
-endfunction
-
-augroup remember_folds
+" Restore the last known cursor position when reopening a file.
+augroup dotfiles_last_position
   autocmd!
-  autocmd BufWinLeave * if s:should_remember_view() | silent! mkview 1 | endif
-  autocmd BufWinEnter * if s:should_remember_view() | call s:load_view() | endif
+  autocmd BufReadPost *
+        \ if &filetype !~# '^git\%(commit\|rebase\)$'
+        \     && line("'\"") >= 1 && line("'\"") <= line("$")
+        \ |   execute 'normal! g`"'
+        \ | endif
 augroup END
 
 " Refresh the window's matches without accumulating them on every visit.

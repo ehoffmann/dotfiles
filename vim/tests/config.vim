@@ -10,7 +10,7 @@ call assert_equal(['bg', 'Normal'], g:fzf_colors['input-bg'])
 call assert_equal(1024, &synmaxcol)
 call assert_equal(7, &scrolloff)
 call assert_equal(1, g:config_test_project_loads)
-call assert_equal(32, len(g:config_test_plugins))
+call assert_equal(30, len(g:config_test_plugins))
 for s:command in ['Files', 'Rg', 'Review', 'ReviewLast', 'ReviewEnd',
       \ 'GitReview', 'MR', 'Tabs', 'Glow', 'Today', 'OpenSpec',
       \ 'ReviewContext', 'ReviewContextList', 'ReviewContextMarks', 'ReviewSummary',
@@ -114,28 +114,20 @@ call assert_equal(1, maparg('<C-h>', 'n', 0, 1).buffer)
 setlocal filetype=text
 call assert_equal('', maparg('<C-h>', 'n'))
 
-" A saved view restores the cursor but not an outdated fold method or cwd.
+" Reopening a file restores the last cursor position, except in Git messages.
 call writefile(['a:', '  b: 1', 'c:', '  d: 2'], 'view.yml')
-let s:view_cwd = getcwd()
 edit view.yml
-call cursor(3, 1)
-setlocal foldmethod=manual
-mkview 1
-bwipe!
-execute 'cd ' . fnameescape($VIM_CONFIG_TEST_ROOT)
-execute 'edit ' . fnameescape(s:view_cwd . '/view.yml')
-call assert_equal('indent', &l:foldmethod)
+call cursor(1, 1)
+call setpos("'\"", [0, 3, 1, 0])
+doautocmd BufReadPost
 call assert_equal(3, line('.'))
-call assert_equal(resolve($VIM_CONFIG_TEST_ROOT), resolve(getcwd()))
 bwipe!
-execute 'cd ' . fnameescape(s:view_cwd)
 
-" Git commit messages must always start at line 1, never restore an old view.
 call writefile(['first', 'second', 'third'], 'COMMIT_EDITMSG')
 edit COMMIT_EDITMSG
-call cursor(3, 1)
-bwipe!
-edit COMMIT_EDITMSG
+call cursor(1, 1)
+call setpos("'\"", [0, 3, 1, 0])
+doautocmd BufReadPost
 call assert_equal(1, line('.'))
 bwipe!
 
