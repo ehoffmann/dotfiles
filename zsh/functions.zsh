@@ -288,3 +288,92 @@ _zsh_history_filter_invalid() {
   return 0
 }
 
+# -----------------------------------------------------------------------------
+# ssh
+# -----------------------------------------------------------------------------
+
+# Classify an SSH target as prod, staging, or remote using both the argument
+# and the resolved HostName from ~/.ssh/config.
+_ssh_target_env() {
+  local target="" resolved_host="" arg
+  local -a args=("$@")
+  local i=1
+
+  while (( i <= ${#args[@]} )); do
+    arg="${args[i]}"
+    case "$arg" in
+      --)
+        (( i++ ))
+        target="${args[i]:-}"
+        break
+        ;;
+      -B|-b|-c|-D|-E|-e|-F|-I|-i|-J|-L|-l|-m|-O|-o|-P|-p|-Q|-R|-S|-W|-w)
+        (( i += 2 ))
+        ;;
+      -*)
+        (( i++ ))
+        ;;
+      *)
+        target="$arg"
+        break
+        ;;
+    esac
+  done
+
+  resolved_host=$(command ssh -G "$@" 2>/dev/null | awk '$1 == "hostname" { print $2; exit }')
+  local haystack="${(L):-$target $resolved_host}"
+
+  case "$haystack" in
+    *staging*|*preprod*|*pre-prod*|*pre_prod*)
+      print -r -- "staging"
+      ;;
+    *prod*|*production*)
+      print -r -- "prod"
+      ;;
+    *)
+      print -r -- "remote"
+      ;;
+  esac
+}
+
+# Switch the tmux pane to Gruvbox Dark while running an interactive SSH session,
+# with stronger border/background warnings for staging and prod hosts.
+ssh() {
+  if [[ -n "${TMUX:-}" && -n "${TMUX_PANE:-}" && -t 1 ]]; then
+    local ssh_env="$(_ssh_target_env "$@")"
+
+    case "$ssh_env" in
+      prod)
+        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#321818' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#3f2222' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" pane-active-border-style 'fg=#fbf1c7,bg=#cc241d' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" pane-border-style 'fg=#fbf1c7,bg=#9d0006' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" @ssh_env 'prod' 2>/dev/null
+        ;;
+      staging)
+        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#282828' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#3c3836' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" pane-active-border-style 'fg=#fbf1c7,bg=#d79921' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" pane-border-style 'fg=#fbf1c7,bg=#b57614' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" @ssh_env 'staging' 2>/dev/null
+        ;;
+      *)
+        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#282828' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#3c3836' 2>/dev/null
+        ;;
+    esac
+
+    {
+      command ssh "$@"
+    } always {
+      tmux set -pu -t "$TMUX_PANE" window-active-style 2>/dev/null
+      tmux set -pu -t "$TMUX_PANE" window-style 2>/dev/null
+      tmux set -pu -t "$TMUX_PANE" pane-active-border-style 2>/dev/null
+      tmux set -pu -t "$TMUX_PANE" pane-border-style 2>/dev/null
+      tmux set -pu -t "$TMUX_PANE" @ssh_env 2>/dev/null
+    }
+  else
+    command ssh "$@"
+  fi
+}
+

@@ -8,6 +8,7 @@ pane_active=0
 pane_in_mode=0
 pane_zoomed=0
 pane_sync=0
+ssh_env=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -33,6 +34,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --sync)
       pane_sync="${2:-0}"
+      shift $(( $# >= 2 ? 2 : $# ))
+      ;;
+    --ssh-env)
+      ssh_env="${2:-}"
       shift $(( $# >= 2 ? 2 : $# ))
       ;;
     --)
@@ -136,6 +141,125 @@ dir_label() {
   printf '%s\n' "${dir##*/}"
 }
 
+remote_label() {
+  local cmd_name="$1"
+  shift
+  local -a args=("$@")
+  local i=0
+  local arg=""
+  local target=""
+  local user=""
+
+  case "$cmd_name" in
+    ssh)
+      while (( i < ${#args[@]} )); do
+        arg="${args[i]}"
+        case "$arg" in
+          --)
+            ((++i))
+            target="${args[i]:-}"
+            break
+            ;;
+          -l)
+            user="${args[i + 1]:-}"
+            ((i += 2))
+            ;;
+          -B|-b|-c|-D|-E|-e|-F|-I|-i|-J|-L|-m|-O|-o|-P|-p|-Q|-R|-S|-W|-w)
+            ((i += 2))
+            ;;
+          -*)
+            ((++i))
+            ;;
+          *)
+            target="$arg"
+            break
+            ;;
+        esac
+      done
+      if [[ -n "$target" && -n "$user" && "$target" != *@* ]]; then
+        target="${user}@${target}"
+      fi
+      if [[ -n "$target" ]]; then
+        printf 'SSH %s\n' "$target"
+      else
+        printf 'SSH\n'
+      fi
+      ;;
+    sftp)
+      while (( i < ${#args[@]} )); do
+        arg="${args[i]}"
+        case "$arg" in
+          --)
+            ((++i))
+            target="${args[i]:-}"
+            break
+            ;;
+          -B|-b|-c|-D|-F|-i|-J|-l|-o|-P|-R|-S|-s)
+            ((i += 2))
+            ;;
+          -*)
+            ((++i))
+            ;;
+          *)
+            target="$arg"
+            break
+            ;;
+        esac
+      done
+      if [[ -n "$target" ]]; then
+        printf 'SFTP %s\n' "$target"
+      else
+        printf 'SFTP\n'
+      fi
+      ;;
+    mosh)
+      while (( i < ${#args[@]} )); do
+        arg="${args[i]}"
+        case "$arg" in
+          --)
+            ((++i))
+            target="${args[i]:-}"
+            break
+            ;;
+          -p|--port|--ssh|--bind-server|--family|--predict|--client|--server)
+            ((i += 2))
+            ;;
+          -*)
+            ((++i))
+            ;;
+          *)
+            target="$arg"
+            break
+            ;;
+        esac
+      done
+      if [[ -n "$target" ]]; then
+        printf 'MOSH %s\n' "$target"
+      else
+        printf 'MOSH\n'
+      fi
+      ;;
+    mosh-client)
+      printf 'MOSH\n'
+      ;;
+    scp)
+      if (( ${#args[@]} > 0 )); then
+        for arg in "${args[@]}"; do
+          if [[ "$arg" != -* && "$arg" == *:* ]]; then
+            target="${arg%%:*}"
+            break
+          fi
+        done
+      fi
+      if [[ -n "$target" ]]; then
+        printf 'SCP %s\n' "$target"
+      else
+        printf 'SCP\n'
+      fi
+      ;;
+  esac
+}
+
 emit_title() {
   local left="$1"
   local label=""
@@ -170,7 +294,22 @@ emit_title() {
   if (( pane_sync == 1 )); then
     right_parts+=("[SYNC]")
   fi
-  if [[ -n "$git_branch" ]]; then
+  if (( is_remote == 1 )); then
+    local remote_badge="REMOTE"
+    local env_hint="${ssh_env,,}"
+    if [[ -z "$env_hint" ]]; then
+      env_hint="${left,,}"
+    fi
+    case "$env_hint" in
+      *staging*|*preprod*|*pre-prod*|*pre_prod*)
+        remote_badge="STAGING"
+        ;;
+      *prod*|*production*)
+        remote_badge="PROD"
+        ;;
+    esac
+    right_parts+=("◆ $remote_badge")
+  elif [[ -n "$git_branch" ]]; then
     right_parts+=("⎇ $(sanitize_text "$git_branch")${git_dirty}")
   fi
 
@@ -203,11 +342,7 @@ emit_title() {
         else
           padding="  "
         fi
-        if [[ -n "$style_prefix" ]]; then
-          printf '%s%s#[default]%s%s\n' "$style_prefix" "$left" "$padding" "$right"
-        else
-          printf '%s%s%s\n' "$left" "$padding" "$right"
-        fi
+        printf '%s%s%s%s\n' "$style_prefix" "$left" "$padding" "$right"
         return
       fi
     fi
@@ -277,8 +412,18 @@ if [[ -n "$pid" ]]; then
     ssh|mosh|mosh-client|sftp|scp)
       is_remote=1
       if (( with_remote_style == 1 )); then
-        style_prefix='#[fg=white,bg=red,bold]'
+        if (( pane_active == 1 )); then
+          style_prefix='#[fg=#fbf1c7,bg=#cc241d,bold]'
+        else
+          style_prefix='#[fg=#fbf1c7,bg=#9d0006]'
+        fi
       fi
+      if (( ${#argv[@]} > 1 )); then
+        emit_title "$(remote_label "$base_command" "${argv[@]:1}")"
+      else
+        emit_title "$(remote_label "$base_command")"
+      fi
+      exit 0
       ;;
   esac
 
