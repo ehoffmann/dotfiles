@@ -9,7 +9,7 @@ import tempfile
 
 PLUG_STUB = """function! plug#begin(...) abort
   let g:config_test_plugins = []
-  command! -nargs=+ Plug call add(g:config_test_plugins, <args>)
+  command! -nargs=+ Plug call add(g:config_test_plugins, [<args>][0])
 endfunction
 
 function! plug#end() abort

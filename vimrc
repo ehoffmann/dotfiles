@@ -74,7 +74,7 @@ endif
 set viewoptions=folds,cursor
 
 " Git gutter and diff defaults.
-set updatetime=750
+set updatetime=250
 set diffopt+=iwhite
 
 " Global ignore
@@ -98,14 +98,14 @@ Plug 'garbas/vim-snipmate'
 Plug 'honza/vim-snippets'
 
 " Vifm
-Plug 'vifm/vifm.vim'
+Plug 'vifm/vifm.vim', { 'on': ['Vifm', 'EditVifm', 'SplitVifm', 'VsplitVifm', 'DiffVifm', 'TabVifm'] }
 
 " Fern
-Plug 'lambdalisue/vim-fern'
-Plug 'lambdalisue/vim-fern-git-status'
+Plug 'lambdalisue/vim-fern', { 'on': 'Fern' }
+Plug 'lambdalisue/vim-fern-git-status', { 'on': 'Fern' }
 
 " Vim script for text filtering and alignment
-Plug 'godlygeek/tabular'
+Plug 'godlygeek/tabular', { 'on': 'Tabularize' }
 
 " Fuzzy file finder
 Plug 'junegunn/fzf'
@@ -130,7 +130,7 @@ Plug 'kana/vim-textobj-line'
 Plug 'kana/vim-textobj-indent'
 
 " Ruby text object
-Plug 'nelstrom/vim-textobj-rubyblock'
+Plug 'nelstrom/vim-textobj-rubyblock', { 'for': 'ruby' }
 
 " Indent-level based motion.
 Plug 'jeetsukumaran/vim-indentwise'
@@ -167,10 +167,10 @@ Plug 'christoomey/vim-tmux-navigator'
 Plug 'andrewradev/splitjoin.vim'
 
 " Toggle ruby block with <Leader>b
-Plug 'jgdavey/vim-blockle'
+Plug 'jgdavey/vim-blockle', { 'for': 'ruby' }
 
 " Perform an interactive diff on two blocks of text
-Plug 'AndrewRadev/linediff.vim'
+Plug 'AndrewRadev/linediff.vim', { 'on': ['Linediff', 'LinediffAdd', 'LinediffLast', 'LinediffPick', 'LinediffReset', 'LinediffMerge'] }
 
 " A git diff in the gutter (sign column), stages/undoes hunks and partial hunks.
 Plug 'airblade/vim-gitgutter'
@@ -328,8 +328,7 @@ let g:rails_projections = {
 " End of plugin list {{{2
 call plug#end()
 
-" Vim's built-in debugger.
-packadd termdebug
+" Vim's built-in debugger, loaded on first :Termdebug invocation.
 let g:termdebug_config = {
       \ 'wide': 1,
       \ 'variables_window': v:true,
@@ -339,6 +338,16 @@ let g:termdebug_config = {
       \ 'popup': 1,
       \ 'sign': '>>',
       \}
+
+function! s:load_termdebug(bang, args) abort
+  delcommand Termdebug
+  packadd termdebug
+  execute 'Termdebug' . (a:bang ? '!' : '') . (empty(a:args) ? '' : ' ' . a:args)
+endfunction
+
+if !exists(':Termdebug')
+  command! -bang -nargs=* -complete=file Termdebug call s:load_termdebug(<bang>0, <q-args>)
+endif
 
 filetype plugin indent on
 runtime macros/matchit.vim
