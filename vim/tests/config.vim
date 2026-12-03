@@ -130,6 +130,15 @@ call assert_equal(resolve($VIM_CONFIG_TEST_ROOT), resolve(getcwd()))
 bwipe!
 execute 'cd ' . fnameescape(s:view_cwd)
 
+" Git commit messages must always start at line 1, never restore an old view.
+call writefile(['first', 'second', 'third'], 'COMMIT_EDITMSG')
+edit COMMIT_EDITMSG
+call cursor(3, 1)
+bwipe!
+edit COMMIT_EDITMSG
+call assert_equal(1, line('.'))
+bwipe!
+
 " Custom detection still runs from outside the checkout.
 for [s:name, s:ft] in [['Guardfile', 'ruby'], ['.env.local', 'sh'],
       \ ['app.env.test', 'sh'], ['example.go', 'go'], ['example.yml', 'yaml']]

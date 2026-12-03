@@ -656,10 +656,16 @@ function! s:load_view() abort
   endif
 endfunction
 
+function! s:should_remember_view() abort
+  return &buftype ==# '' && !empty(expand('%:p'))
+        \ && &filetype !=# 'gitcommit' && &filetype !=# 'gitrebase'
+        \ && expand('%:t') !~# '^\%(COMMIT_EDITMSG\|MERGE_MSG\|TAG_EDITMSG\|git-rebase-todo\)$'
+endfunction
+
 augroup remember_folds
   autocmd!
-  autocmd BufWinLeave * if &buftype ==# '' && !empty(expand('%:p')) | silent! mkview 1 | endif
-  autocmd BufWinEnter * if &buftype ==# '' && !empty(expand('%:p')) | call s:load_view() | endif
+  autocmd BufWinLeave * if s:should_remember_view() | silent! mkview 1 | endif
+  autocmd BufWinEnter * if s:should_remember_view() | call s:load_view() | endif
 augroup END
 
 " Refresh the window's matches without accumulating them on every visit.
