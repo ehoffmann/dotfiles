@@ -344,8 +344,8 @@ ssh() {
 
     case "$ssh_env" in
       prod)
-        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#321818' 2>/dev/null
-        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#3f2222' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#421515' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#4f2121' 2>/dev/null
         tmux set -p -t "$TMUX_PANE" pane-active-border-style 'fg=#fbf1c7,bg=#cc241d' 2>/dev/null
         tmux set -p -t "$TMUX_PANE" pane-border-style 'fg=#fbf1c7,bg=#9d0006' 2>/dev/null
         tmux set -p -t "$TMUX_PANE" @ssh_env 'prod' 2>/dev/null
@@ -358,8 +358,8 @@ ssh() {
         tmux set -p -t "$TMUX_PANE" @ssh_env 'staging' 2>/dev/null
         ;;
       *)
-        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#282828' 2>/dev/null
-        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#3c3836' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-active-style 'fg=#ebdbb2,bg=#172e30' 2>/dev/null
+        tmux set -p -t "$TMUX_PANE" window-style 'fg=#d5c4a1,bg=#233c3e' 2>/dev/null
         ;;
     esac
 

@@ -302,13 +302,16 @@ emit_title() {
     fi
     case "$env_hint" in
       *staging*|*preprod*|*pre-prod*|*pre_prod*)
-        remote_badge="STAGING"
+        remote_badge="◆ STAGING"
         ;;
       *prod*|*production*)
-        remote_badge="PROD"
+        remote_badge="▲ PROD ▲"
+        ;;
+      *)
+        remote_badge="◆ REMOTE"
         ;;
     esac
-    right_parts+=("◆ $remote_badge")
+    right_parts+=("$remote_badge")
   elif [[ -n "$git_branch" ]]; then
     right_parts+=("⎇ $(sanitize_text "$git_branch")${git_dirty}")
   fi
