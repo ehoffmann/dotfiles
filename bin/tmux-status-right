@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SYS_NET="/sys/class/net"
+STATE_DIR="${TMPDIR:-/tmp}/tmux-status-right-${UID}"
+CPU_MED_THRESH="${TMUX_CPU_MED_THRESH:-30}"
+CPU_HIGH_THRESH="${TMUX_CPU_HIGH_THRESH:-80}"
+RAM_MED_THRESH="${TMUX_RAM_MED_THRESH:-50}"
+RAM_HIGH_THRESH="${TMUX_RAM_HIGH_THRESH:-80}"
+
+mkdir -p "$STATE_DIR"
+
+now="${EPOCHSECONDS:-$(date +%s)}"
+
+iface_is_active() {
+  local iface_path="$1"
+  local operstate=""
+
+  [[ -r "$iface_path/operstate" ]] || return 1
+  read -r operstate < "$iface_path/operstate" || return 1
+
+  case "$operstate" in
+    up)
+      return 0
+      ;;
+    unknown)
+      # VPN/tunnel interfaces commonly live under virtual/net and report
+      # "unknown" even when traffic is flowing.
+      [[ -L "$iface_path/device" ]] || return 0
+      return 1
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+format_bps() {
+  local bps="$1"
+  local -a units=(b/s Kb/s Mb/s Gb/s Tb/s)
+  local i=0
+
+  while (( bps >= 1000 && i < 4 )); do
+    bps=$(( (bps + 500) / 1000 ))
+    i=$(( i + 1 ))
+  done
+
+  printf '%d%s' "$bps" "${units[i]}"
+}
+
+level_bg() {
+  local pct="$1" med="$2" high="$3"
+
+  if (( pct >= high )); then
+    printf '#[bg=red]'
+  elif (( pct >= med )); then
+    printf '#[bg=yellow]'
+  else
+    printf '#[bg=green]'
+  fi
+}
+
+net_out=""
+has_net=0
+
+for iface_path in "$SYS_NET"/*; do
+  [[ -d "$iface_path" ]] || continue
+  iface="${iface_path##*/}"
+
+  [[ "$iface" == "lo" ]] && continue
+  case "$iface" in
+    docker*|br-*|veth*)
+      continue
+      ;;
+  esac
+
+  iface_is_active "$iface_path" || continue
+  [[ -r "$iface_path/statistics/rx_bytes" && -r "$iface_path/statistics/tx_bytes" ]] || continue
+
+  read -r rx_now < "$iface_path/statistics/rx_bytes" || continue
+  read -r tx_now < "$iface_path/statistics/tx_bytes" || continue
+
+  state_file="$STATE_DIR/net-$iface"
+  if [[ -r "$state_file" ]]; then
+    read -r rx_prev tx_prev ts_prev < "$state_file" || true
+    if [[ "${rx_prev:-}" =~ ^[0-9]+$ && "${tx_prev:-}" =~ ^[0-9]+$ && "${ts_prev:-}" =~ ^[0-9]+$ ]]; then
+      elapsed=$(( now - ts_prev ))
+      if (( elapsed <= 0 )); then
+        elapsed=1
+      fi
+
+      rx_bps=$(( (rx_now - rx_prev) * 8 / elapsed ))
+      tx_bps=$(( (tx_now - tx_prev) * 8 / elapsed ))
+      if (( rx_bps < 0 )); then
+        rx_bps=0
+      fi
+      if (( tx_bps < 0 )); then
+        tx_bps=0
+      fi
+
+      down="$(format_bps "$rx_bps")"
+      up="$(format_bps "$tx_bps")"
+
+      if (( has_net == 1 )); then
+        net_out+=" ᜶ "
+      fi
+      net_out+="${iface} ↓${down} ↑${up}"
+      has_net=1
+    fi
+  fi
+
+  printf '%s %s %s\n' "$rx_now" "$tx_now" "$now" > "$state_file"
+done
+
+if (( has_net == 0 )); then
+  net_out="net n/a"
+fi
+
+cpu_x10=0
+if [[ -r /proc/stat ]]; then
+  read -r _ user nice system idle iowait irq softirq steal _ < /proc/stat || true
+  user="${user:-0}"
+  nice="${nice:-0}"
+  system="${system:-0}"
+  idle="${idle:-0}"
+  iowait="${iowait:-0}"
+  irq="${irq:-0}"
+  softirq="${softirq:-0}"
+  steal="${steal:-0}"
+
+  idle_all=$(( idle + iowait ))
+  total=$(( user + nice + system + idle + iowait + irq + softirq + steal ))
+
+  cpu_state="$STATE_DIR/cpu"
+  if [[ -r "$cpu_state" ]]; then
+    read -r prev_total prev_idle < "$cpu_state" || true
+    if [[ "${prev_total:-}" =~ ^[0-9]+$ && "${prev_idle:-}" =~ ^[0-9]+$ ]]; then
+      d_total=$(( total - prev_total ))
+      d_idle=$(( idle_all - prev_idle ))
+      if (( d_total > 0 )); then
+        cpu_x10=$(( (d_total - d_idle) * 1000 / d_total ))
+        if (( cpu_x10 < 0 )); then
+          cpu_x10=0
+        fi
+        if (( cpu_x10 > 1000 )); then
+          cpu_x10=1000
+        fi
+      fi
+    fi
+  fi
+  printf '%s %s\n' "$total" "$idle_all" > "$cpu_state"
+fi
+
+cpu_pct=$(( cpu_x10 / 10 ))
+cpu_str="$(printf '%d.%d%%' "$cpu_pct" "$(( cpu_x10 % 10 ))")"
+cpu_bg="$(level_bg "$cpu_pct" "$CPU_MED_THRESH" "$CPU_HIGH_THRESH")"
+
+ram_x10=0
+if [[ -r /proc/meminfo ]]; then
+  mem_total=0
+  mem_avail=0
+  while read -r key val _; do
+    case "$key" in
+      MemTotal:)
+        mem_total="$val"
+        ;;
+      MemAvailable:)
+        mem_avail="$val"
+        ;;
+    esac
+    if (( mem_total > 0 && mem_avail > 0 )); then
+      break
+    fi
+  done < /proc/meminfo
+
+  if (( mem_total > 0 )); then
+    mem_used=$(( mem_total - mem_avail ))
+    if (( mem_used < 0 )); then
+      mem_used=0
+    fi
+    ram_x10=$(( mem_used * 1000 / mem_total ))
+    if (( ram_x10 > 1000 )); then
+      ram_x10=1000
+    fi
+  fi
+fi
+
+ram_pct=$(( ram_x10 / 10 ))
+ram_str="$(printf '%d.%d%%' "$ram_pct" "$(( ram_x10 % 10 ))")"
+ram_bg="$(level_bg "$ram_pct" "$RAM_MED_THRESH" "$RAM_HIGH_THRESH")"
+
+printf '│ %s │%s cpu %s #[default]│%s mem %s #[default]│\n' \
+  "$net_out" "$cpu_bg" "$cpu_str" "$ram_bg" "$ram_str"

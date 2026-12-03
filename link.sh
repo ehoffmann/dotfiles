@@ -7,10 +7,10 @@ ln -sbf ~/code/dotfiles/rubocop.yml ~/.rubocop.yml
 ln -sbf ~/code/dotfiles/tigrc ~/.tigrc
 ln -sbf ~/code/dotfiles/tmux.conf ~/.tmux.conf
 mkdir -p ~/.local/bin
-ln -sbf ~/code/dotfiles/bin/nt-speed ~/.local/bin/nt-speed
 ln -sbf ~/code/dotfiles/bin/tmux-git-branch ~/.local/bin/tmux-git-branch
 ln -sbf ~/code/dotfiles/bin/tmux-pane-accordion ~/.local/bin/tmux-pane-accordion
 ln -sbf ~/code/dotfiles/bin/tmux-pane-title ~/.local/bin/tmux-pane-title
+ln -sbf ~/code/dotfiles/bin/tmux-status-right ~/.local/bin/tmux-status-right
 mkdir -p ~/.vim
 ln -sbf ~/code/dotfiles/vimrc ~/.vimrc
 # vimrc adds vim/ (including snippets) and vim/after/ to runtimepath.
