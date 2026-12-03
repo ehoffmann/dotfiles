@@ -13,6 +13,22 @@
 
 [fetch]
   writeCommitGraph = true
+  prune = true
+
+[branch]
+  sort = -committerdate
+
+[diff]
+  algorithm = histogram
+
+[merge]
+  conflictStyle = zdiff3
+
+[rebase]
+  autoStash = true
+
+[rerere]
+  enabled = true
 
 [pull]
   rebase = false
