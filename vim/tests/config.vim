@@ -114,17 +114,21 @@ call assert_equal(1, maparg('<C-h>', 'n', 0, 1).buffer)
 setlocal filetype=text
 call assert_equal('', maparg('<C-h>', 'n'))
 
-" A saved view restores the cursor but not an outdated fold method.
+" A saved view restores the cursor but not an outdated fold method or cwd.
 call writefile(['a:', '  b: 1', 'c:', '  d: 2'], 'view.yml')
+let s:view_cwd = getcwd()
 edit view.yml
 call cursor(3, 1)
 setlocal foldmethod=manual
 mkview 1
 bwipe!
-edit view.yml
+execute 'cd ' . fnameescape($VIM_CONFIG_TEST_ROOT)
+execute 'edit ' . fnameescape(s:view_cwd . '/view.yml')
 call assert_equal('indent', &l:foldmethod)
 call assert_equal(3, line('.'))
+call assert_equal(resolve($VIM_CONFIG_TEST_ROOT), resolve(getcwd()))
 bwipe!
+execute 'cd ' . fnameescape(s:view_cwd)
 
 " Custom detection still runs from outside the checkout.
 for [s:name, s:ft] in [['Guardfile', 'ruby'], ['.env.local', 'sh'],

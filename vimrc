@@ -70,8 +70,8 @@ if !has('nvim')
   endif
 endif
 
-" Save folds without restoring unrelated options.
-set viewoptions-=options
+" Save folds and cursor without restoring unrelated options or cwd.
+set viewoptions=folds,cursor
 
 " Git gutter and diff defaults.
 set updatetime=750
@@ -622,13 +622,26 @@ augroup vimrc-incsearch-highlight
 augroup END
 
 " Remember each file's folds and cursor position. The modeline and filetype
-" settings keep choosing how folds are computed: a view saved earlier must not
-" bring back an outdated 'foldmethod', 'foldexpr' or 'foldmarker'.
+" settings keep choosing how folds are computed, and an older view saved with
+" 'curdir' must not change the working directory.
 function! s:load_view() abort
   let l:method = &l:foldmethod
   let l:expr = &l:foldexpr
   let l:marker = &l:foldmarker
+  let l:had_local = haslocaldir()
+  let l:global_dir = getcwd(-1)
+  let l:local_dir = getcwd()
   silent! loadview 1
+  if l:had_local
+    if getcwd(-1) !=# l:global_dir
+      execute 'silent cd ' . fnameescape(l:global_dir)
+    endif
+    if getcwd() !=# l:local_dir
+      execute 'silent lcd ' . fnameescape(l:local_dir)
+    endif
+  elseif haslocaldir() || getcwd() !=# l:local_dir
+    execute 'silent cd ' . fnameescape(l:global_dir)
+  endif
   if [&l:foldmethod, &l:foldexpr, &l:foldmarker] !=# [l:method, l:expr, l:marker]
     let &l:foldexpr = l:expr
     let &l:foldmarker = l:marker
