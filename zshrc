@@ -27,7 +27,7 @@ fi
 # Ignore the XOFF/XON characters (typically Ctrl-S for XOFF to pause output, Ctrl-Q for XON to resume)
 stty -ixon
 
-export GPG_TTY="$(tty)"
+export GPG_TTY="${TTY:-$(tty)}"
 
 ##### PERF #####
 setopt NO_BEEP
@@ -117,7 +117,15 @@ zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 
 ##### FZF #####
-source <(fzf --zsh)
+if (( $+commands[fzf] )); then
+  _fzf_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/fzf.zsh"
+  if [[ ! -r "$_fzf_cache" || "$commands[fzf]" -nt "$_fzf_cache" ]]; then
+    mkdir -p "${_fzf_cache:h}"
+    fzf --zsh >| "$_fzf_cache"
+  fi
+  source "$_fzf_cache"
+  unset _fzf_cache
+fi
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --no-ignore-vcs'
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --no-ignore-vcs'
@@ -173,8 +181,8 @@ npm()  { nvm; npm "$@"; }
 npx()  { nvm; npx "$@"; }
 
 # Projects
-export APP_USER_UID=$(id -u)
-export APP_GROUP_GID=$(id -g)
+export APP_USER_UID=$UID
+export APP_GROUP_GID=$GID
 
 # Load syntax highlighting last so it wraps all custom ZLE widgets and prompt hooks,
 # followed by history-substring-search which depends on it.
