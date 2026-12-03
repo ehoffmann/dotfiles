@@ -402,11 +402,18 @@ let $BAT_THEME = 'gruvbox-light'
 " Highlight tabs and trailing spaces
 set list listchars=tab:→\ ,nbsp:␣,trail:•,precedes:«,extends:»
 
-" Keep gutter styling when changing colorschemes interactively.
-highlight! link SignColumn LineNr
+" Keep gutter styling and transparent background so tmux can tint inactive panes.
+function! s:apply_appearance() abort
+  highlight! link SignColumn LineNr
+  highlight Normal guibg=NONE ctermbg=NONE
+  highlight LineNr guibg=NONE ctermbg=NONE
+  highlight VertSplit guibg=NONE ctermbg=NONE
+endfunction
+
+call s:apply_appearance()
 augroup dotfiles_appearance
   autocmd!
-  autocmd ColorScheme * highlight! link SignColumn LineNr
+  autocmd ColorScheme * call s:apply_appearance()
 augroup END
 
 " Mappings {{{1
