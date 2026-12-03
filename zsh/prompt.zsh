@@ -44,8 +44,7 @@ function _prompt_find_git_root() {
   return 1
 }
 
-# Runs in a background process substitution so precmd returns immediately.
-function _prompt_git_worker() {
+function _prompt_git_status() {
   local dir="$1" root="$2"
   local git_dir="" branch_oid="" branch_head="" branch="" action="" dirty="" line=""
 
@@ -103,42 +102,10 @@ function _prompt_git_worker() {
 
   [[ -n "$branch" ]] || return 0
   branch="${branch//\%/%%}"
-  print -r -- "%F{cyan}⎇ ${branch}${action:+|$action}%f${dirty}"
+  _PROMPT_GIT_INFO="%F{cyan}⎇ ${branch}${action:+|$action}%f${dirty}"
 }
 
-function _prompt_git_cancel() {
-  if [[ -n "${_PROMPT_GIT_FD:-}" ]]; then
-    zle -F "$_PROMPT_GIT_FD" 2>/dev/null
-    exec {_PROMPT_GIT_FD}<&- 2>/dev/null
-    _PROMPT_GIT_FD=""
-  fi
-  if [[ -n "${_PROMPT_GIT_PID:-}" ]]; then
-    kill -TERM "$_PROMPT_GIT_PID" 2>/dev/null
-    _PROMPT_GIT_PID=""
-  fi
-}
-
-function _prompt_git_async_callback() {
-  local fd="$1"
-  local result=""
-  IFS= read -r -u "$fd" result
-  zle -F "$fd" 2>/dev/null
-  exec {fd}<&- 2>/dev/null
-
-  if [[ "$fd" == "${_PROMPT_GIT_FD:-}" ]]; then
-    _PROMPT_GIT_FD=""
-    _PROMPT_GIT_PID=""
-    _PROMPT_GIT_PWD="$PWD"
-    if [[ "$result" != "${_PROMPT_GIT_INFO:-}" ]]; then
-      _PROMPT_GIT_INFO="$result"
-      zle && zle reset-prompt
-    fi
-  fi
-}
-
-_prompt_git_cancel
 _PROMPT_GIT_INFO=""
-_PROMPT_GIT_PWD=""
 
 precmd() {
   local st=$?
@@ -150,18 +117,9 @@ precmd() {
   fi
   _vi_update_prompt
 
-  _prompt_git_cancel
-  if [[ "$PWD" != "$_PROMPT_GIT_PWD" ]]; then
-    _PROMPT_GIT_INFO=""
-  fi
-
+  _PROMPT_GIT_INFO=""
   if _prompt_find_git_root "$PWD"; then
-    exec {_PROMPT_GIT_FD}< <(_prompt_git_worker "$PWD" "$REPLY")
-    _PROMPT_GIT_PID=$!
-    zle -F "$_PROMPT_GIT_FD" _prompt_git_async_callback
-  else
-    _PROMPT_GIT_INFO=""
-    _PROMPT_GIT_PWD="$PWD"
+    _prompt_git_status "$PWD" "$REPLY"
   fi
 }
 
