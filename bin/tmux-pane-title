@@ -78,28 +78,76 @@ sanitize_text() {
   printf '%s' "$text"
 }
 
+find_git_root() {
+  local dir="${1%/}"
+
+  [[ -n "$dir" ]] || return 0
+  if [[ "$dir" == */.git || "$dir" == */.git/* ]]; then
+    return 0
+  fi
+
+  while [[ -n "$dir" ]]; do
+    if [[ -e "$dir/.git" ]]; then
+      printf '%s\n' "$dir"
+      return 0
+    fi
+    if [[ "$dir" == */* ]]; then
+      dir="${dir%/*}"
+    else
+      break
+    fi
+  done
+
+  if [[ -e "/.git" ]]; then
+    printf '/\n'
+  fi
+}
+
 load_git_info() {
   local dir="$1"
   local status_out=""
+  local line=""
+  local branch_oid=""
+  local branch_head=""
 
   git_root=""
   git_branch=""
   git_dirty=""
 
   [[ -n "$dir" && -d "$dir" ]] || return 0
-
-  git_root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)"
+  git_root="$(find_git_root "$dir")"
   [[ -n "$git_root" ]] || return 0
 
-  git_branch="$(git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null \
-    || git -C "$dir" rev-parse --short HEAD 2>/dev/null || true)"
-  if [[ "$git_branch" =~ ^wrike-[0-9]+[-_/]?(.+)$ ]]; then
-    git_branch="${BASH_REMATCH[1]}"
+  status_out="$(git -C "$dir" --no-optional-locks status --porcelain=v2 --branch --ignore-submodules=dirty 2>/dev/null || true)"
+  [[ -n "$status_out" ]] || return 0
+
+  while IFS= read -r line; do
+    case "$line" in
+      "# branch.oid "*)
+        branch_oid="${line#\# branch.oid }"
+        ;;
+      "# branch.head "*)
+        branch_head="${line#\# branch.head }"
+        ;;
+      "# "*)
+        ;;
+      ?*)
+        git_dirty=" *"
+        break
+        ;;
+    esac
+  done <<< "$status_out"
+
+  if [[ "$branch_head" == "(detached)" ]]; then
+    if [[ -n "$branch_oid" && "$branch_oid" != "(initial)" ]]; then
+      git_branch="${branch_oid:0:7}"
+    fi
+  else
+    git_branch="$branch_head"
   fi
 
-  status_out="$(git -C "$dir" --no-optional-locks status --porcelain --ignore-submodules=dirty 2>/dev/null || true)"
-  if [[ -n "$status_out" ]]; then
-    git_dirty=" *"
+  if [[ "$git_branch" =~ ^wrike-[0-9]+[-_/]?(.+)$ ]]; then
+    git_branch="${BASH_REMATCH[1]}"
   fi
 }
 
