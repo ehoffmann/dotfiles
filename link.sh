@@ -9,6 +9,7 @@ ln -sbf ~/code/dotfiles/tmux.conf ~/.tmux.conf
 mkdir -p ~/.local/bin
 ln -sbf ~/code/dotfiles/bin/nt-speed ~/.local/bin/nt-speed
 ln -sbf ~/code/dotfiles/bin/tmux-git-branch ~/.local/bin/tmux-git-branch
+ln -sbf ~/code/dotfiles/bin/tmux-pane-accordion ~/.local/bin/tmux-pane-accordion
 ln -sbf ~/code/dotfiles/bin/tmux-pane-title ~/.local/bin/tmux-pane-title
 mkdir -p ~/.vim
 ln -sbf ~/code/dotfiles/vimrc ~/.vimrc
