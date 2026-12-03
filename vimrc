@@ -60,7 +60,7 @@ set linebreak                   " breaks by word rather than character
 set breakindent                 " wrapped line visually indented (same amount as the beginning line)
 set showbreak=↪\                " break symbol
 
-" Mouse, views, diff and clipboard {{{2
+" Mouse, undo, diff and clipboard {{{2
 set mouse=a
 if !has('nvim')
   if has('mouse_sgr')
@@ -68,6 +68,20 @@ if !has('nvim')
   else
     set ttymouse=xterm2
   endif
+endif
+
+" Keep persistent undo history private under ~/.vim/undo, skipping temp and Git message files.
+if has('persistent_undo')
+  let s:undo_dir = expand('~/.vim/undo')
+  if !isdirectory(s:undo_dir)
+    call mkdir(s:undo_dir, 'p', 0700)
+  endif
+  let &undodir = s:undo_dir . '//'
+  set undofile
+  augroup dotfiles_undo
+    autocmd!
+    autocmd BufWritePre /tmp/*,COMMIT_EDITMSG,MERGE_MSG,TAG_EDITMSG,git-rebase-todo setlocal noundofile
+  augroup END
 endif
 
 " Git gutter and diff defaults.

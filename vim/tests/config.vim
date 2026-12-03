@@ -9,6 +9,10 @@ call assert_equal(['fg', 'Normal'], g:fzf_colors.query)
 call assert_equal(['bg', 'Normal'], g:fzf_colors['input-bg'])
 call assert_equal(1024, &synmaxcol)
 call assert_equal(7, &scrolloff)
+if has('persistent_undo')
+  call assert_equal(1, &undofile)
+  call assert_true(isdirectory(expand('~/.vim/undo')))
+endif
 call assert_equal(1, g:config_test_project_loads)
 call assert_equal(30, len(g:config_test_plugins))
 for s:command in ['Files', 'Rg', 'Review', 'ReviewLast', 'ReviewEnd',
