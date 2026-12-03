@@ -6,6 +6,13 @@
   excludesfile = ~/.gitignore
   pager = diffr | less -R
   editor = vim
+  untrackedCache = true
+
+[feature]
+  manyFiles = true
+
+[fetch]
+  writeCommitGraph = true
 
 [pull]
   rebase = false
