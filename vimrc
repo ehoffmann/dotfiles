@@ -249,8 +249,9 @@ let g:gutentags_generate_on_missing = 1
 let g:gutentags_generate_on_write = 1
 let g:gutentags_background_update = 1
 
-" Jump immediately when unique; show the selection list when ambiguous.
-" nnoremap <C-]> g<C-]>
+" Jump directly when unique; pick ambiguous tags in fzf with preview.
+nnoremap <silent> <C-]> :call tagjump#jump()<CR>
+nnoremap <silent> g] :call tagjump#select()<CR>
 
 " Open in new tab
 nnoremap <leader>] :tab tag <C-R><C-W><CR>
@@ -258,9 +259,9 @@ nnoremap <leader>] :tab tag <C-R><C-W><CR>
 " Open in new split
 nnoremap <leader>[ :stag <C-R><C-W><CR>
 
-" Useful native commands:
-" CTRL-]          Jump to definition; mapped above
-" g]              Always show all matching tags
+" Useful tag commands:
+" CTRL-]          Jump directly when unique, or pick in fzf (Ruby scope-aware)
+" g]              Always show all matching tags in fzf with preview
 " CTRL-T          Return through the tag stack
 " :tags           Display the current tag stack
 " :tnext          Next matching tag
@@ -780,8 +781,6 @@ function! s:ft_ruby() abort
   endif
   setlocal iskeyword+=!
   setlocal iskeyword+=?
-  " Use Ruby-aware tag navigation with the native tag stack.
-  nnoremap <buffer> <silent> <C-]> :call rubytag#jump()<CR>
 
   " Ruby 1.9 hash: convert from `':test' => 123` to `test: 123`,
   " memo: Colon
@@ -800,7 +799,6 @@ function! s:ft_ruby() abort
 
   call s:undo_ftplugin('ruby',
         \ 'setlocal tabstop< softtabstop< shiftwidth< expandtab< path< tags< iskeyword<'
-        \ . '|silent! nunmap <buffer> <C-]>'
         \ . '|silent! nunmap <buffer> <leader>hc'
         \ . '|silent! nunmap <buffer> <leader>hh'
         \ . '|silent! nunmap <buffer> <leader>hr'

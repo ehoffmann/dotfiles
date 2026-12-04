@@ -31,7 +31,7 @@ for s:function in ['ReviewGitGutter', 'GitReview', 'GitQfDiff',
   call assert_true(exists('*' . s:function), s:function)
 endfor
 for s:function in ['gitreview#open', 'glow#open', 'navigation#tabs', 'rubytools#api',
-      \ 'reviewcontext#show']
+      \ 'reviewcontext#show', 'tagjump#jump']
   call assert_false(exists('*' . s:function), 'Must remain lazy: ' . s:function)
 endfor
 " The fixture lives under /tmp, which 'wildignore' excludes; bypass it.
@@ -78,30 +78,34 @@ let b:gutentags_files = {'ctags': '/tmp/dotfiles-tags-cache'}
 setlocal filetype=ruby
 call assert_equal(1, len(filter(split(&l:tags, ','),
       \ 'v:val ==# b:gutentags_files.ctags')), 'Legacy symlinks must not duplicate settings')
-call assert_match('rubytag#jump', maparg('<C-]>', 'n'))
+call assert_match('tagjump#jump', maparg('<C-]>', 'n'))
+call assert_match('tagjump#select', maparg('g]', 'n'))
 for s:key in ['hc', 'hh', 'hr', 'fr']
   call assert_equal(1, maparg(' ' . s:key, 'n', 0, 1).buffer)
 endfor
 call assert_match('lib/', &l:path)
 setlocal filetype=text
 call assert_equal('', maparg(' hc', 'n'))
-call assert_equal('', maparg('<C-]>', 'n'))
+call assert_match('tagjump#jump', maparg('<C-]>', 'n'))
 call assert_false(exists('b:dotfiles_ruby_settings'))
 setlocal filetype=ruby
 call assert_equal(1, maparg(' hc', 'n', 0, 1).buffer)
 
-" Ruby tag jump matches case-sensitively (despite 'ignorecase') and keeps
-" :: namespace prefixes so Qgis::Import does not jump to attr_reader :import.
+" Tag jump resolves unique tags (and Ruby scopes) directly, opens fzf with exact
+" candidates when ambiguous or on g], and keeps Vim's native tag stack.
 let s:rdir = $VIM_CONFIG_TEST_ROOT . '/rubytag'
 call mkdir(s:rdir . '/app/models/qgis', 'p')
 call mkdir(s:rdir . '/app/services/qgis/markers', 'p')
 let s:r_qgis = s:rdir . '/app/models/qgis.rb'
 let s:r_import = s:rdir . '/app/models/qgis/import.rb'
 let s:r_service = s:rdir . '/app/services/qgis/markers/import_service.rb'
+let s:r_mapper = s:rdir . '/app/services/qgis/markers/feature_mapper.rb'
 let s:r_other = s:rdir . '/app/services/other_service.rb'
+let s:r_js = s:rdir . '/app.js'
+let s:r_js2 = s:rdir . '/other.js'
 let s:r_tags = s:rdir . '/tags'
 call writefile(['module Qgis', 'end'], s:r_qgis)
-call writefile(['module Qgis', '  class Import', '  end', 'end'], s:r_import)
+call writefile(['module Qgis', '  class Import', '    def self.start!', '    end', '  end', 'end'], s:r_import)
 call writefile([
       \ 'module Qgis',
       \ '  module Markers',
@@ -110,38 +114,138 @@ call writefile([
       \ '      def call',
       \ '        @import = Qgis::Import.start!',
       \ '        import.close!',
+      \ '        upsert!',
+      \ '      end',
+      \ '      def upsert!',
       \ '      end',
       \ '    end',
       \ '  end',
       \ 'end'], s:r_service)
-call writefile(['module Other', '  Qgis::Import.start!', 'end'], s:r_other)
+call writefile([
+      \ 'module Qgis',
+      \ '  module Markers',
+      \ '    class FeatureMapper',
+      \ '      def call',
+      \ '      end',
+      \ '    end',
+      \ '  end',
+      \ 'end'], s:r_mapper)
+call writefile(['module Other', '  Qgis::Import.start!', '  mapper.call', '  missing_tag', 'end'], s:r_other)
+call writefile(['function init() {}', 'unique_fn()', 'init()'], s:r_js)
+call writefile(['function unique_fn() {}', 'function init() {}'], s:r_js2)
+" Keep tag lines sorted by tag name (binary search with !_TAG_FILE_SORTED=1).
 call writefile([
       \ "!_TAG_FILE_SORTED\t1\t",
       \ "Import\t" . s:r_import . "\t/^  class Import$/;\"\tclass\tline:2\tmodule:Qgis",
       \ "Qgis\t" . s:r_qgis . "\t/^module Qgis$/;\"\tmodule\tline:1",
+      \ "call\t" . s:r_mapper . "\t/^      def call$/;\"\tmethod\tline:4\tclass:Qgis.Markers.FeatureMapper",
+      \ "call\t" . s:r_service . "\t/^      def call$/;\"\tmethod\tline:5\tclass:Qgis.Markers.ImportService",
+      \ "callback\t" . s:r_other . "\t/^module Other$/;\"\tmethod\tline:1\tclass:Other",
       \ "import\t" . s:r_service . "\t/^      attr_reader :connector, :import$/;\"\taccessor\tline:4\tclass:Qgis.Markers.ImportService",
+      \ "init\t" . s:r_js . "\t/^function init() {}$/;\"\tfunction\tline:1",
+      \ "init\t" . s:r_js2 . "\t/^function init() {}$/;\"\tfunction\tline:2",
+      \ "start!\t" . s:r_import . "\t/^    def self.start!$/;\"\tsingletonMethod\tline:3\tclass:Qgis.Import",
+      \ "start!\t" . s:r_other . "\t/^module Other$/;\"\tsingletonMethod\tline:1\tclass:Other",
+      \ "unique_fn\t" . s:r_js2 . "\t/^function unique_fn() {}$/;\"\tfunction\tline:1",
+      \ "upsert!\t" . s:r_other . "\t/^module Other$/;\"\tmethod\tline:1\tclass:Other",
+      \ "upsert!\t" . s:r_service . "\t/^      def upsert!$/;\"\tmethod\tline:10\tmethod:Qgis.Markers.ImportService.previous.full?",
       \ ], s:r_tags)
 " The fixture tags file lives under /tmp, which 'wildignore' excludes.
 let s:saved_wig = &wildignore
 set wildignore=
+let g:config_test_fzf = {}
 execute 'edit ' . fnameescape(s:r_service)
 execute 'setlocal tags=' . fnameescape(s:r_tags)
 call cursor(6, stridx(getline(6), 'Import') + 1)
 call rubytag#jump()
 call assert_equal([resolve(s:r_import), 2], [resolve(expand('%:p')), line('.')])
-execute 'edit ' . fnameescape(s:r_service)
+call assert_equal({}, g:config_test_fzf, 'Unique Ruby scope must jump directly')
+" Native <C-t> returns through the tag stack.
+execute "normal! \<C-t>"
+call assert_equal([resolve(s:r_service), 6], [resolve(expand('%:p')), line('.')])
+" Constant receiver + dot (Qgis::Import.start!) resolves directly without fzf.
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+call cursor(6, stridx(getline(6), 'start!') + 1)
+call tagjump#jump()
+call assert_equal([resolve(s:r_import), 3], [resolve(expand('%:p')), line('.')])
+call assert_equal({}, g:config_test_fzf, 'Constant receiver method must jump directly')
+execute "normal! \<C-t>"
+" Method after Ruby 3 endless methods recovers its enclosing class scope.
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+call cursor(8, stridx(getline(8), 'upsert!') + 1)
+call tagjump#jump()
+call assert_equal([resolve(s:r_service), 10], [resolve(expand('%:p')), line('.')])
+call assert_equal({}, g:config_test_fzf, 'Endless-method scope must resolve in class')
+execute "normal! \<C-t>"
 execute 'setlocal tags=' . fnameescape(s:r_tags)
 call cursor(7, stridx(getline(7), 'import') + 1)
-call rubytag#jump()
+call tagjump#jump()
 call assert_equal([resolve(s:r_service), 4], [resolve(expand('%:p')), line('.')])
 call cursor(6, stridx(getline(6), 'Qgis') + 1)
-call rubytag#jump()
+call tagjump#jump()
 call assert_equal([resolve(s:r_qgis), 1], [resolve(expand('%:p')), line('.')])
 execute 'edit ' . fnameescape(s:r_other)
 execute 'setlocal tags=' . fnameescape(s:r_tags)
 call cursor(2, stridx(getline(2), 'Import') + 1)
-call rubytag#jump()
+call tagjump#jump()
 call assert_equal([resolve(s:r_import), 2], [resolve(expand('%:p')), line('.')])
+
+" Ambiguous Ruby tag opens fzf with only exact matches (no 'callback') and
+" pushes onto the native tag stack on selection.
+execute 'edit ' . fnameescape(s:r_other)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+let g:config_test_fzf = {}
+call cursor(3, stridx(getline(3), 'call') + 1)
+call tagjump#jump()
+call assert_equal(2, len(g:config_test_fzf.source))
+call assert_match('Qgis::Markers::FeatureMapper', g:config_test_fzf.source[0])
+call assert_match('Qgis::Markers::ImportService', g:config_test_fzf.source[1])
+call g:config_test_fzf['sink*'](['', g:config_test_fzf.source[0]])
+call assert_equal([resolve(s:r_mapper), 4], [resolve(expand('%:p')), line('.')])
+execute "normal! \<C-t>"
+call assert_equal([resolve(s:r_other), 3], [resolve(expand('%:p')), line('.')])
+" Ctrl-T in fzf opens the selected tag in a new tab.
+let s:tabs_before = tabpagenr('$')
+call g:config_test_fzf['sink*'](['ctrl-t', g:config_test_fzf.source[1]])
+call assert_equal(s:tabs_before + 1, tabpagenr('$'))
+call assert_equal([resolve(s:r_service), 5], [resolve(expand('%:p')), line('.')])
+tabclose!
+
+" g] (tagjump#select) always opens fzf, ranking the enclosing Ruby scope first.
+execute 'edit ' . fnameescape(s:r_service)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+let g:config_test_fzf = {}
+call cursor(5, stridx(getline(5), 'call') + 1)
+call tagjump#select()
+call assert_equal(2, len(g:config_test_fzf.source))
+call assert_match('Qgis::Markers::ImportService', g:config_test_fzf.source[0])
+
+" Non-Ruby buffers: unique jumps directly, ambiguous opens fzf (current file first).
+execute 'edit ' . fnameescape(s:r_js)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+let g:config_test_fzf = {}
+call cursor(2, 1)
+call tagjump#jump()
+call assert_equal([resolve(s:r_js2), 1], [resolve(expand('%:p')), line('.')])
+call assert_equal({}, g:config_test_fzf)
+execute "normal! \<C-t>"
+call assert_equal([resolve(s:r_js), 2], [resolve(expand('%:p')), line('.')])
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+call cursor(3, 1)
+call tagjump#jump()
+call assert_equal(2, len(g:config_test_fzf.source))
+call assert_match('app\.js:1$', g:config_test_fzf.source[0])
+
+" Missing tag reports E426 without opening fzf.
+execute 'edit ' . fnameescape(s:r_other)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+let g:config_test_fzf = {}
+messages clear
+call cursor(4, 3)
+call tagjump#jump()
+call assert_equal({}, g:config_test_fzf)
+call assert_match('E426: Tag not found: missing_tag', execute('messages'))
+
 let &wildignore = s:saved_wig
 bwipeout!
 

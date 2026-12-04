@@ -63,6 +63,16 @@ In zsh, fzf uses its light palette and bat uses the same `gruvbox-light` theme.
 Inside tmux, Vim sets the true-color escape codes that it only enables by
 default for xterm-like terminals.
 
+## Tag navigation
+
+`<C-]>` jumps directly when a tag resolves to a single definition (including
+Ruby `::` constant and scope resolution) and opens an fzf picker with a
+centered `bat` preview when multiple definitions match. `g]` always opens the
+fzf picker with all exact matches, ranking closer scopes and the current file
+first. Both push onto Vim's native tag stack so `<C-t>` returns to the origin,
+and support `Ctrl-T`/`Ctrl-X`/`Ctrl-V` in fzf to open in a tab or split. In
+help buffers, `<C-]>` and `g]` keep Vim's built-in help tag navigation.
+
 ## Agent explanations
 
 `:AgentExplain` sends the current line, relative file path, and line numbers
