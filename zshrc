@@ -134,7 +134,7 @@ export BAT_THEME='gruvbox-light'
 if [[ -n "$TMUX_IN_POPUP" ]]; then
   export FZF_DEFAULT_OPTS='--height 40% --style full --color=light'
 else
-  export FZF_DEFAULT_OPTS='--height 40% --tmux top,99% --border --style full --color=light'
+  export FZF_DEFAULT_OPTS='--height 40% --tmux center,95%,85% --border --style full --color=light'
 fi
 export FZF_CTRL_T_OPTS="
   --preview 'bat -n --color=always {}'
