@@ -29,12 +29,34 @@ function! s:jump_to(t) abort
   normal! zv
 endfunction
 
+function! s:identifier() abort
+  let line = getline('.')
+  let col = col('.') - 1
+  if col >= len(line) || line[col] !~# '[A-Za-z0-9_!?]'
+    return exists('*RubyCursorIdentifier') ? RubyCursorIdentifier() : expand('<cword>')
+  endif
+  let left = col > 0 ? matchstr(line[: col - 1], '[A-Za-z0-9_]*$') : ''
+  let right = matchstr(line[col :], '^[A-Za-z0-9_]*[!?]\?')
+  let ident = left . right
+  if empty(ident) || ident =~# '^[!?]$'
+    return exists('*RubyCursorIdentifier') ? RubyCursorIdentifier() : expand('<cword>')
+  endif
+  let start = col - len(left)
+  let before = start > 0 ? line[: start - 1] : ''
+  let qual = matchstr(before, '\%(^\|[^A-Za-z0-9_:]\)\zs\%(::\)\?\%([A-Z][A-Za-z0-9_]*::\)*$')
+  return qual . ident
+endfunction
+
 function! rubytag#jump() abort
-  let word = exists('*RubyCursorIdentifier') ? RubyCursorIdentifier() : expand('<cword>')
+  let word = s:identifier()
   let parts = split(word, '::')
+  if empty(parts)
+    execute "normal! g\<C-]>"
+    return
+  endif
   let name = parts[-1]
   let prefix = parts[:-2]
-  let tags = taglist('^' . escape(name, '\.*$^~[]') . '$')
+  let tags = taglist('\C^' . escape(name, '\.*$^~[]') . '$')
 
   if !empty(tags)
     let nest = word =~# '^::' ? [] : s:nesting()

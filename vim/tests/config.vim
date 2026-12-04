@@ -90,6 +90,61 @@ call assert_false(exists('b:dotfiles_ruby_settings'))
 setlocal filetype=ruby
 call assert_equal(1, maparg(' hc', 'n', 0, 1).buffer)
 
+" Ruby tag jump matches case-sensitively (despite 'ignorecase') and keeps
+" :: namespace prefixes so Qgis::Import does not jump to attr_reader :import.
+let s:rdir = $VIM_CONFIG_TEST_ROOT . '/rubytag'
+call mkdir(s:rdir . '/app/models/qgis', 'p')
+call mkdir(s:rdir . '/app/services/qgis/markers', 'p')
+let s:r_qgis = s:rdir . '/app/models/qgis.rb'
+let s:r_import = s:rdir . '/app/models/qgis/import.rb'
+let s:r_service = s:rdir . '/app/services/qgis/markers/import_service.rb'
+let s:r_other = s:rdir . '/app/services/other_service.rb'
+let s:r_tags = s:rdir . '/tags'
+call writefile(['module Qgis', 'end'], s:r_qgis)
+call writefile(['module Qgis', '  class Import', '  end', 'end'], s:r_import)
+call writefile([
+      \ 'module Qgis',
+      \ '  module Markers',
+      \ '    class ImportService',
+      \ '      attr_reader :connector, :import',
+      \ '      def call',
+      \ '        @import = Qgis::Import.start!',
+      \ '        import.close!',
+      \ '      end',
+      \ '    end',
+      \ '  end',
+      \ 'end'], s:r_service)
+call writefile(['module Other', '  Qgis::Import.start!', 'end'], s:r_other)
+call writefile([
+      \ "!_TAG_FILE_SORTED\t1\t",
+      \ "Import\t" . s:r_import . "\t/^  class Import$/;\"\tclass\tline:2\tmodule:Qgis",
+      \ "Qgis\t" . s:r_qgis . "\t/^module Qgis$/;\"\tmodule\tline:1",
+      \ "import\t" . s:r_service . "\t/^      attr_reader :connector, :import$/;\"\taccessor\tline:4\tclass:Qgis.Markers.ImportService",
+      \ ], s:r_tags)
+" The fixture tags file lives under /tmp, which 'wildignore' excludes.
+let s:saved_wig = &wildignore
+set wildignore=
+execute 'edit ' . fnameescape(s:r_service)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+call cursor(6, stridx(getline(6), 'Import') + 1)
+call rubytag#jump()
+call assert_equal([resolve(s:r_import), 2], [resolve(expand('%:p')), line('.')])
+execute 'edit ' . fnameescape(s:r_service)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+call cursor(7, stridx(getline(7), 'import') + 1)
+call rubytag#jump()
+call assert_equal([resolve(s:r_service), 4], [resolve(expand('%:p')), line('.')])
+call cursor(6, stridx(getline(6), 'Qgis') + 1)
+call rubytag#jump()
+call assert_equal([resolve(s:r_qgis), 1], [resolve(expand('%:p')), line('.')])
+execute 'edit ' . fnameescape(s:r_other)
+execute 'setlocal tags=' . fnameescape(s:r_tags)
+call cursor(2, stridx(getline(2), 'Import') + 1)
+call rubytag#jump()
+call assert_equal([resolve(s:r_import), 2], [resolve(expand('%:p')), line('.')])
+let &wildignore = s:saved_wig
+bwipeout!
+
 enew!
 let s:errorformat = &g:errorformat
 setlocal filetype=c
