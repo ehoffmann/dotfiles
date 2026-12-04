@@ -214,7 +214,7 @@ function! s:open_fzf(word, tags, origin, is_ruby) abort
         \ 'options': l:options,
         \ }
   try
-    call fzf#run(exists('*fzf#wrap') ? fzf#wrap('tagjump', l:spec) : l:spec)
+    call fzf#run(exists('*fzf#wrap') ? fzf#wrap('tagjump', l:spec, 1) : l:spec)
   catch /^Vim\%((\a\+)\)\=:E117:/
     execute "normal! g\<C-]>"
   endtry
