@@ -72,7 +72,7 @@ endif
 
 " Keep persistent undo history private under ~/.vim/undo, skipping temp and Git message files.
 if has('persistent_undo')
-  let s:undo_dir = expand('~/.vim/undo')
+  let s:undo_dir = expand('~/.vim/undo', 1)
   if !isdirectory(s:undo_dir)
     call mkdir(s:undo_dir, 'p', 0700)
   endif
