@@ -205,7 +205,7 @@ let g:fugitive_gitlab_domains = {
 
 " Tags (Gutentags) {{{2
 " Keep generated tag files outside repositories.
-let g:gutentags_cache_dir = expand('~/.cache/vim/gutentags')
+let g:gutentags_cache_dir = expand('~/.cache/vim/gutentags', 1)
 
 " Explicitly use Universal Ctags.
 let g:gutentags_ctags_executable = 'ctags'
@@ -214,16 +214,25 @@ let g:gutentags_ctags_executable = 'ctags'
 "   -c: tracked files
 "   -o: untracked files
 "   --exclude-standard: respect .gitignore, .git/info/exclude and global ignore
+" Pathspecs filter generated/vendored trees here because ctags ignores
+" --exclude when reading a file list via -L.
 let g:gutentags_file_list_command = {
       \ 'markers': {
-      \   '.git': 'git ls-files -co --exclude-standard'
+      \   '.git': "git ls-files -co --exclude-standard -- . "
+      \     . "':!public' ':!vendor' ':!node_modules' ':!*/node_modules/*' "
+      \     . "':!log' ':!tmp' ':!storage' ':!coverage' ':!*.min.js'"
       \ }
       \ }
 
-" Generate qualified entries such as namespaced classes and scoped methods.
-let g:gutentags_ctags_extra_args = ['--extras=+q', '--fields=+nKS']
+" Generate qualified entries for source languages only (skipping noisy data
+" formats such as JSON, YAML, CSS, HTML, SVG, SQL, and Markdown).
+let g:gutentags_ctags_extra_args = [
+      \ '--languages=Ruby,JavaScript,TypeScript,Go,Rust,C,C++,Sh,Vim,Python',
+      \ '--extras=+q',
+      \ '--fields=+nKS',
+      \ ]
 
-" Useful if some generated directories contain tracked files.
+" Fallback exclusions for non-Git projects (ctags ignores these with -L).
 let g:gutentags_ctags_exclude = [
       \ 'log/*',
       \ 'tmp/*',
@@ -231,8 +240,8 @@ let g:gutentags_ctags_exclude = [
       \ 'coverage/*',
       \ 'node_modules/*',
       \ 'vendor/*',
-      \ 'public/assets/*',
-      \ 'public/packs/*'
+      \ 'public/*',
+      \ '*.min.js'
       \ ]
 
 " These are defaults, but keeping them explicit documents the behaviour.

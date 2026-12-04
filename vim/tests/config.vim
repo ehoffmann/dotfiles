@@ -15,6 +15,9 @@ if has('persistent_undo')
 endif
 call assert_equal(1, g:config_test_project_loads)
 call assert_equal(30, len(g:config_test_plugins))
+call assert_true(index(g:gutentags_ctags_extra_args,
+      \ '--languages=Ruby,JavaScript,TypeScript,Go,Rust,C,C++,Sh,Vim,Python') >= 0)
+call assert_match("':!public'", g:gutentags_file_list_command.markers['.git'])
 for s:command in ['Files', 'Rg', 'Review', 'ReviewLast', 'ReviewEnd',
       \ 'GitReview', 'MR', 'Tabs', 'Glow', 'Today', 'OpenSpec',
       \ 'ReviewContext', 'ReviewContextList', 'ReviewContextMarks', 'ReviewSummary',
